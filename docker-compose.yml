@@ -17,7 +17,7 @@ services:
       retries: 10
 
   s3:
-    image: minio/minio
+    image: pgsty/silo:RELEASE.2026-12-16T00-00-00Z
     container_name: mlflow-minio
     command: server /data --console-address ":9001"
     environment:
@@ -28,6 +28,24 @@ services:
       - "9001:9001"
     volumes:
       - minio_data:/data
+    healthcheck:
+      test: ["CMD", "silo", "healthcheck", "ready"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 5s
+
+  s3-init:
+    image: pgsty/silo:RELEASE.2026-12-16T00-00-00Z
+    depends_on:
+      s3:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        mcli alias set local http://s3:9000 minioadmin minioadminpassword
+        mcli mb --ignore-existing local/mlflow
+    restart: "no"
 
   mlflow:
     image: ghcr.io/mlflow/mlflow:v2.7.1
@@ -35,8 +53,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      s3:
-        condition: service_started
+      s3-init:
+        condition: service_completed_successfully
     environment:
       MLFLOW_S3_ENDPOINT_URL: http://s3:9000
       AWS_ACCESS_KEY_ID: minioadmin
@@ -48,6 +66,7 @@ services:
       mlflow server
       --backend-store-uri postgresql://mlflow:mlflow_password@postgres:5432/mlflow_db
       --default-artifact-root s3://mlflow/
+      --no-serve-artifacts
       --host 0.0.0.0
       --port 5000"
 
