@@ -109,6 +109,7 @@ def train() -> None:
             model,
             artifact_path="model",
             registered_model_name=REGISTERED_MODEL_NAME,
+            skops_trusted_types=["sklearn.tree._tree.Tree"],
         )
 
         print(f"Run ID: {run.info.run_id}")

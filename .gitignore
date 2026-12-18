@@ -6,3 +6,5 @@ data.csv
 mlflow.db
 .DS_Store
 .idea/
+.dvc/
+data.csv.dvc
